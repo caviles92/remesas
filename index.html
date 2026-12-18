@@ -158,6 +158,17 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
       <div id="remList"></div>
     </section>
 
+    <section class="card adm-only" aria-label="Monedas">
+      <h2>Monedas</h2>
+      <form id="fMon" class="row2" novalidate>
+        <label>Nueva moneda<input id="mNombre" type="text" autocomplete="off" maxlength="24" placeholder="Ej. Bizum"></label>
+        <button class="btn" type="submit">Agregar</button>
+      </form>
+      <p class="err" id="errMon" role="alert"></p>
+      <div id="monList"></div>
+      <p class="hint">Después de agregar una moneda, guarda su tipo de cambio y vuelve a compartirles su acceso a tus remeseros para que la vean. Las remesas que ya registraste con una moneda que quites se conservan.</p>
+    </section>
+
     <section class="card adm-only" aria-label="Tipo de cambio">
       <h2>Tipo de cambio a CUP</h2>
       <form id="fTasa" class="stack" novalidate>
@@ -247,8 +258,8 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 <script>
 (function(){
   var DBK="rem:v2:db",SK="rem:v2:ses";
-  var MONEDAS=["Zelle","IBAM","PayPal EUR","PayPal USD","MXN","Western"];
-  var db={admin:null,remeseros:[],remesas:[],creditos:[],tasas:[],borradas:{}},cloud={db:null,uid:null,owner:false,subs:{},maps:{},got:{},uidByRid:{},tok:0,key:"",timer:null,synced:false},ses=null,filtro="todas",remF="",conf=null,dlCap=null;
+  var MONEDAS_BASE=["Zelle","IBAM","PayPal EUR","PayPal USD","MXN","Western"];
+  var db={admin:null,remeseros:[],remesas:[],creditos:[],tasas:[],borradas:{},monedas:MONEDAS_BASE.slice()},cloud={db:null,uid:null,owner:false,subs:{},maps:{},got:{},uidByRid:{},tok:0,key:"",timer:null,synced:false},ses=null,filtro="todas",remF="",conf=null,dlCap=null;
   var $=function(id){return document.getElementById(id)};
   function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
   var acc=null,impOk=false;
@@ -256,12 +267,24 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
   try{claude.use("downloads").then(function(d){dlCap=d;});}catch(e){}
 
   function loadAll(){
-    try{var r=localStorage.getItem(DBK);if(r){var d=JSON.parse(r);if(d&&Array.isArray(d.remeseros)&&Array.isArray(d.remesas)){db=d;db.admin=d.admin||null;db.creditos=Array.isArray(d.creditos)?d.creditos:[];db.tasas=migTasas(d.tasas);db.borradas=d.borradas&&typeof d.borradas==="object"&&!Array.isArray(d.borradas)?d.borradas:{};}}}catch(e){}
+    try{var r=localStorage.getItem(DBK);if(r){var d=JSON.parse(r);if(d&&Array.isArray(d.remeseros)&&Array.isArray(d.remesas)){db=d;db.admin=d.admin||null;db.creditos=Array.isArray(d.creditos)?d.creditos:[];db.tasas=migTasas(d.tasas);db.borradas=d.borradas&&typeof d.borradas==="object"&&!Array.isArray(d.borradas)?d.borradas:{};db.monedas=(Array.isArray(d.monedas)?d.monedas.filter(monedaOk).slice(0,40):[]);if(!db.monedas.length)db.monedas=MONEDAS_BASE.slice();}}}catch(e){}
     try{var s=localStorage.getItem(SK);if(s)ses=JSON.parse(s);}catch(e){ses=null;}
   }
   function saveDb(){try{localStorage.setItem(DBK,JSON.stringify(db));}catch(e){msg("No se pudo guardar en este dispositivo.");}if(cloud.db)pushAll();}
   function saveSes(){try{if(ses)localStorage.setItem(SK,JSON.stringify(ses));else localStorage.removeItem(SK);}catch(e){}}
 
+  function monedaOk(m){return typeof m==="string"&&m.length>=2&&m.length<=24&&/^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u.test(m);}
+  function setMonedas(arr){
+    if(!Array.isArray(arr))return;
+    var ms=arr.filter(monedaOk).slice(0,40);
+    if(ms.length)db.monedas=ms;
+  }
+  function mergeMonedas(arr){
+    if(!Array.isArray(arr))return;
+    arr.filter(monedaOk).forEach(function(m){
+      if(!db.monedas.some(function(x){return x.toLowerCase()===m.toLowerCase();})&&db.monedas.length<40)db.monedas.push(m);
+    });
+  }
   function rnd(n){return Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(n)),function(x){return ("0"+x.toString(16)).slice(-2);}).join("");}
   async function hash(pin,salt){
     var b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+":"+pin));
@@ -286,8 +309,14 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
   function mine(){return db.remesas.filter(function(r){return ses.rol==="admin"||r.rid===ses.rid;}).sort(function(a,b){return a.fecha<b.fecha?1:-1;});}
 
   var sel=$("moneda");
-  MONEDAS.forEach(function(m){var o=el("option",null,m);o.value=m;sel.appendChild(o);});
-  MONEDAS.forEach(function(m){if(m==="CUP")return;var o=el("option",null,m);o.value=m;$("tMoneda").appendChild(o);});
+  function fillMonedas(){
+    [["moneda",false],["tMoneda",true]].forEach(function(p){
+      var s=$(p[0]),v=s.value;s.textContent="";
+      db.monedas.forEach(function(m){if(p[1]&&m==="CUP")return;var o=el("option",null,m);o.value=m;s.appendChild(o);});
+      if(v&&db.monedas.indexOf(v)>-1)s.value=v;
+    });
+  }
+  fillMonedas();
 
   // ---------- vistas
   function show(){
@@ -330,7 +359,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
       row.appendChild(el("span","hint",mias.length+(mias.length===1?" remesa":" remesas")+(cloud.uidByRid[r.id]?", conectado a la nube":"")));
       var b1=el("button","btn ghost small","Compartir acceso");b1.type="button";
       b1.addEventListener("click",function(){
-        compartir("acceso-"+slug(r.nombre)+".json",JSON.stringify({tipo:"acceso",version:1,remesero:{id:r.id,nombre:r.nombre,salt:r.salt,hash:r.hash}}),"Acceso de "+r.nombre,"Acceso listo para "+r.nombre+".");
+        compartir("acceso-"+slug(r.nombre)+".json",JSON.stringify({tipo:"acceso",version:1,remesero:{id:r.id,nombre:r.nombre,salt:r.salt,hash:r.hash},monedas:db.monedas}),"Acceso de "+r.nombre,"Acceso listo para "+r.nombre+".");
       });
       var k="r:"+r.id;
       var b2=el("button","btn ghost small"+(conf===k?" danger":""),conf===k?"¿Eliminar con sus "+mias.length+" remesas? Toca otra vez":"Eliminar");b2.type="button";
@@ -356,7 +385,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
     });
   }
   function cleanTasa(r){
-    if(!r||typeof r.moneda!=="string"||!/^[A-Za-z][A-Za-z ]{1,18}[A-Za-z]$/.test(r.moneda)||r.moneda==="CUP"||!(+r.baja>0))return null;
+    if(!r||typeof r.moneda!=="string"||!monedaOk(r.moneda)||r.moneda==="CUP"||!(+r.baja>0))return null;
     var tope=+r.tope>0?+r.tope:0,alta=+r.alta>0?+r.alta:0;
     if(tope&&!alta)return null;
     return {id:String(r.id||rnd(6)).slice(0,40),rid:typeof r.rid==="string"?r.rid.slice(0,40):"",moneda:r.moneda,tope:tope,baja:+r.baja,alta:tope?alta:0};
@@ -364,7 +393,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
   function migTasas(t){
     if(Array.isArray(t))return t.map(cleanTasa).filter(Boolean);
     var out=[];
-    if(t&&typeof t==="object")Object.keys(t).forEach(function(k){if(/^[A-Za-z][A-Za-z ]{1,18}[A-Za-z]$/.test(k)&&k!=="CUP"&&+t[k]>0)out.push({id:rnd(6),rid:"",moneda:k,tope:0,baja:+t[k],alta:0});});
+    if(t&&typeof t==="object")Object.keys(t).forEach(function(k){if(monedaOk(k)&&k!=="CUP"&&+t[k]>0)out.push({id:rnd(6),rid:"",moneda:k,tope:0,baja:+t[k],alta:0});});
     return out;
   }
   // tipo de cambio que le toca a una remesa: el del remesero, o si no hay, el general; menor que el límite = baja, igual o mayor = alta
@@ -468,10 +497,11 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 
   function render(){
     var admin=ses.rol==="admin";
+    fillMonedas();
     fillSelect("selRem",false,true);fillSelect("cRem",false,true);fillSelect("tRem",true,true);fillSelect("fRem",true,true);fillSelect("pdfRem",true,true);
     if(remF&&!remById(remF))remF="";
     $("fRem").value=remF;
-    if(admin){renderRemeseros();renderTasas();renderCredito();}
+    if(admin){renderRemeseros();renderMonedas();renderTasas();renderCredito();}
     var all=mine();
     renderResumen(all);
     var t=$("totals");t.textContent="";
@@ -548,6 +578,33 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
     msg("Remesero agregado. Descarga su archivo de acceso para que lo use en su celular.");render();
   });
 
+  // ---------- monedas
+  function renderMonedas(){
+    var box=$("monList");box.textContent="";
+    db.monedas.forEach(function(m){
+      var row=el("div","sumrow"),k="m:"+m;
+      row.appendChild(el("strong","grow",m));
+      var b=el("button","btn ghost small"+(conf===k?" danger":""),conf===k?"¿Quitar? Toca otra vez":"Quitar");b.type="button";
+      b.addEventListener("click",function(){
+        if(conf===k){
+          if(db.monedas.length<=1){conf=null;msg("Debe quedar al menos una moneda.");render();return;}
+          db.monedas=db.monedas.filter(function(x){return x!==m;});conf=null;saveDb();
+        }else{conf=k;}
+        render();
+      });
+      row.appendChild(b);box.appendChild(row);
+    });
+  }
+  $("fMon").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var n=$("mNombre").value.trim().replace(/\s+/g," "),e=$("errMon");
+    if(!monedaOk(n)){e.textContent="Escribe un nombre de 2 a 24 letras o números, por ejemplo Bizum.";$("mNombre").focus();return;}
+    if(db.monedas.some(function(m){return m.toLowerCase()===n.toLowerCase();})){e.textContent="Esa moneda ya está en la lista.";return;}
+    if(db.monedas.length>=40){e.textContent="Ya tienes el máximo de 40 monedas.";return;}
+    e.textContent="";db.monedas.push(n);saveDb();$("mNombre").value="";
+    msg("Moneda agregada: "+n+". Guarda su tipo de cambio y vuelve a compartirles su acceso a tus remeseros.");render();
+  });
+
   // ---------- tipo de cambio
   function actTasaLabels(){
     var tope=parseNum($("tTope").value),h=!(tope>0),tl=h?"":tope.toLocaleString("es");
@@ -621,7 +678,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
   }
   function today(){return new Date().toISOString().slice(0,10);}
   $("expTodo").addEventListener("click",function(){
-    saveFile("respaldo-remesas-"+today()+".json",JSON.stringify({tipo:"respaldo",version:1,admin:db.admin,remeseros:db.remeseros,remesas:db.remesas,creditos:db.creditos,tasas:db.tasas,borradas:db.borradas}),"Respaldo exportado: "+db.remeseros.length+" remeseros y "+db.remesas.length+" remesas.");
+    saveFile("respaldo-remesas-"+today()+".json",JSON.stringify({tipo:"respaldo",version:1,admin:db.admin,remeseros:db.remeseros,remesas:db.remesas,creditos:db.creditos,tasas:db.tasas,borradas:db.borradas,monedas:db.monedas}),"Respaldo exportado: "+db.remeseros.length+" remeseros y "+db.remesas.length+" remesas.");
   });
   $("enviar").addEventListener("click",function(){
     var r=remById(ses.rid),mias=db.remesas.filter(function(x){return x.rid===ses.rid;});
@@ -680,7 +737,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
   $("btnCerrarIn").addEventListener("click",function(){$("boxIn").hidden=true;});
 
   function cleanRem(x){
-    if(!x||typeof x.id!=="string"||typeof x.rid!=="string"||typeof x.nombre!=="string"||!(x.cantidad>0)||!/^[A-Za-z][A-Za-z ]{1,18}[A-Za-z]$/.test(String(x.moneda))||isNaN(new Date(x.fecha).getTime()))return null;
+    if(!x||typeof x.id!=="string"||typeof x.rid!=="string"||typeof x.nombre!=="string"||!(x.cantidad>0)||!monedaOk(String(x.moneda))||isNaN(new Date(x.fecha).getTime()))return null;
     var o={id:x.id.slice(0,40),rid:x.rid.slice(0,40),nombre:x.nombre.slice(0,120),cantidad:+x.cantidad,moneda:x.moneda,estado:x.estado==="pagada"?"pagada":"pendiente",fecha:new Date(x.fecha).toISOString(),mod:+x.mod||0};
     if(+x.tasa>0)o.tasa=+x.tasa;
     return o;
@@ -731,6 +788,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
     var admin=ses&&ses.rol==="admin";
     if(d.tipo==="acceso"){
       var c=cleanCred(d.remesero);if(!c){msg("El archivo de acceso está incompleto.");return;}
+      if(!db.admin)setMonedas(d.monedas);
       if(ses&&!admin){msg("Cierra sesión para importar un acceso.");return;}
       var i=db.remeseros.map(function(r){return r.id;}).indexOf(c.id);
       if(i>-1)db.remeseros[i]=c;else db.remeseros.push(c);
@@ -749,7 +807,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
         if(i>-1)db.remeseros[i]=c;else db.remeseros.push(c);
       });
       if(!db.admin&&d.admin&&typeof d.admin.salt==="string"&&typeof d.admin.hash==="string")db.admin={salt:d.admin.salt,hash:d.admin.hash};
-      mergeBorradas(d.borradas);var r2=mergeRem(d.remesas);mergeCred(d.creditos);mergeTasas(d.tasas);normTasas();saveDb();
+      mergeBorradas(d.borradas);mergeMonedas(d.monedas);var r2=mergeRem(d.remesas);mergeCred(d.creditos);mergeTasas(d.tasas);normTasas();saveDb();
       impOk=true;msg("Respaldo importado: "+r2.add+" remesas nuevas, "+r2.upd+" actualizadas.");show();return;
     }
     msg("No reconozco este archivo.");
