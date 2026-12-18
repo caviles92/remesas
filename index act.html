@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Remesas</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%92%B8%3C/text%3E%3C/svg%3E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#14507A">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{
+  --bg:#EEF2F7;--surface:#FFFFFF;--ink:#10263F;--muted:#5A6E86;--line:#D3DCE7;
+  --accent:#14507A;--accent-ink:#FFFFFF;--paid:#1F7A4D;--paid-bg:#DDF1E6;--pend:#9A5B00;--pend-bg:#FBE9C8;--danger:#B3261E;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0D1826;--surface:#15263A;--ink:#E7EEF6;--muted:#9DB0C6;--line:#294059;
+  --accent:#6DB6E8;--accent-ink:#06192A;--paid:#6FD9A0;--paid-bg:#1B3A2C;--pend:#F2B84B;--pend-bg:#3B2D10;--danger:#FF8A80;}}
+:root[data-theme="dark"]{
+  --bg:#0D1826;--surface:#15263A;--ink:#E7EEF6;--muted:#9DB0C6;--line:#294059;
+  --accent:#6DB6E8;--accent-ink:#06192A;--paid:#6FD9A0;--paid-bg:#1B3A2C;--pend:#F2B84B;--pend-bg:#3B2D10;--danger:#FF8A80;}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
+body[data-role="rem"] .adm-only{display:none!important}
+body[data-role="admin"] .rem-only{display:none!important}
+main{max-width:660px;margin:0 auto;padding:18px 16px 56px;display:grid;gap:16px}
+h1{font-size:1.5rem;margin:0;letter-spacing:-.01em}
+h2{font-size:1.05rem;margin:0 0 10px}
+.sub{color:var(--muted);margin:4px 0 0}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.stack{display:grid;gap:12px}
+label{display:grid;gap:4px;font-weight:500;font-size:.92rem}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 110px;gap:10px}
+.row2{display:grid;grid-template-columns:1fr 130px;gap:10px;align-items:end}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:block;text-align:center;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;font-weight:500}
+.seg input:checked+span{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.seg input:focus-visible+span{outline:3px solid var(--accent);outline-offset:1px}
+.btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 16px;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500}
+.btn.small{padding:8px 12px;font-size:.9rem}
+.btn.danger{color:var(--danger);border-color:var(--danger)}
+.err{color:var(--danger);font-size:.9rem;min-height:1.2em;margin:0}
+#msg{margin:0;color:var(--muted);font-size:.92rem;min-height:1.2em}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{background:var(--pend-bg);color:var(--pend);border-radius:999px;padding:6px 12px;font-weight:700;font-size:.9rem}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.filters button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.filters select{width:auto}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+li.item{background:var(--surface);border:1px solid var(--line);border-left-width:6px;border-radius:12px;padding:14px;display:grid;gap:6px}
+li.item.pendiente{border-left-color:var(--pend)}
+li.item.pagada{border-left-color:var(--paid)}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.name{font-weight:700;font-size:1.05rem;overflow-wrap:anywhere}
+.amt{font-weight:700;white-space:nowrap}
+.what{color:var(--muted);overflow-wrap:anywhere}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{font-size:.85rem;font-weight:700;border-radius:999px;padding:4px 10px}
+.pendiente .badge{background:var(--pend-bg);color:var(--pend)}
+.pagada .badge{background:var(--paid-bg);color:var(--paid)}
+.date{color:var(--muted);font-size:.85rem}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.empty{text-align:center;color:var(--muted);padding:26px 12px;border:1px dashed var(--line);border-radius:12px}
+.sumrow{display:flex;flex-wrap:wrap;gap:2px 14px;padding:8px 0;border-top:1px solid var(--line);align-items:center}
+.sumrow strong{min-width:90px}
+.sumrow .grow{flex:1}
+.ok{color:var(--paid)}.warn{color:var(--pend)}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.hint{color:var(--muted);font-size:.88rem;margin:6px 0 0}
+textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%;resize:vertical}
+textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+</style>
+</head>
+<body>
+<main>
+  <p id="msg" role="status"></p>
+
+  <button class="btn ghost small" id="btnVerTexto" type="button" hidden>Ver texto para copiar</button>
+  <section id="boxOut" class="card stack" hidden aria-label="Texto para enviar">
+    <h2>Copia y envía este texto</h2>
+    <p class="hint" style="margin:0">Archivo: <span id="outName"></span>. Copia todo el texto, pégalo en un mensaje de WhatsApp y envíalo. Quien lo reciba lo pega en la app con "Pegar texto".</p>
+    <textarea id="outTxt" readonly rows="5"></textarea>
+    <div class="tools">
+      <button class="btn" id="btnCopiar" type="button">Copiar texto</button>
+      <button class="btn ghost" id="btnShareTxt" type="button">Compartir texto</button>
+      <button class="btn ghost" id="btnCerrarOut" type="button">Cerrar</button>
+    </div>
+  </section>
+  <section id="boxIn" class="card stack" hidden aria-label="Pegar texto recibido">
+    <h2>Pegar texto recibido</h2>
+    <textarea id="inTxt" rows="5" placeholder="Pega aquí el texto que te enviaron"></textarea>
+    <div class="tools">
+      <button class="btn" id="btnImpTxt" type="button">Importar texto</button>
+      <button class="btn ghost" id="btnCerrarIn" type="button">Cerrar</button>
+    </div>
+  </section>
+
+  <!-- Primera vez en este dispositivo -->
+  <section id="vSetup" class="stack" hidden>
+    <div><h1>Remesas</h1><p class="sub">Elige cómo vas a usar la app en este dispositivo.</p></div>
+    <div class="card stack">
+      <h2>Soy el administrador</h2>
+      <label>PIN nuevo (4 a 8 números)<input id="adPin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8"></label>
+      <label>Repite el PIN<input id="adPin2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8"></label>
+      <p class="err" id="errSetup" role="alert"></p>
+      <button class="btn" id="crearAdmin" type="button">Crear cuenta de administrador</button>
+      <p class="hint">Si ya tienes un respaldo, impórtalo abajo y entra con tu PIN de siempre.</p>
+    </div>
+    <div class="card stack">
+      <h2>Soy remesero</h2>
+      <p class="hint" style="margin:0">El administrador te manda por WhatsApp un archivo de acceso. Impórtalo aquí. Si te lo envió como texto, usa "Pegar texto".</p>
+      <button class="btn ghost" data-import type="button">Importar archivo</button>
+      <button class="btn ghost" data-paste type="button">Pegar texto</button>
+    </div>
+  </section>
+
+  <!-- Iniciar sesión -->
+  <section id="vLogin" class="stack" hidden>
+    <div><h1>Iniciar sesión</h1><p class="sub">Entra con tu usuario y tu PIN.</p></div>
+    <div class="card stack">
+      <label>Usuario<select id="lUser"></select></label>
+      <label>PIN<input id="lPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8"></label>
+      <p class="err" id="errLogin" role="alert"></p>
+      <button class="btn" id="entrar" type="button">Entrar</button>
+    </div>
+    <div class="tools">
+      <button class="btn ghost small" data-import type="button">Importar archivo de acceso</button>
+      <button class="btn ghost small" data-paste type="button">Pegar texto</button>
+    </div>
+  </section>
+
+  <!-- App -->
+  <div id="app" class="stack" hidden>
+    <header class="bar">
+      <div><h1 id="who"></h1><p class="sub" id="whoSub"></p><p class="hint" id="cloud" role="status" style="margin:4px 0 0"></p></div>
+      <button class="btn ghost small" id="salir" type="button">Cerrar sesión</button>
+    </header>
+
+    <section class="card adm-only" aria-label="Remeseros">
+      <h2>Remeseros</h2>
+      <form id="fNuevoRem" class="row2" novalidate>
+        <label>Nombre del remesero<input id="rNombre" type="text" autocomplete="off" placeholder="Ej. Carlos Díaz"></label>
+        <label>PIN (4 a 8)<input id="rPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></label>
+        <button class="btn" type="submit" style="grid-column:1/-1">Agregar remesero</button>
+      </form>
+      <p class="err" id="errRem" role="alert"></p>
+      <div id="remList"></div>
+    </section>
+
+    <section class="card adm-only" aria-label="Monedas">
+      <h2>Monedas</h2>
+      <form id="fMon" class="row2" novalidate>
+        <label>Nueva moneda<input id="mNombre" type="text" autocomplete="off" maxlength="24" placeholder="Ej. Bizum"></label>
+        <button class="btn" type="submit">Agregar</button>
+      </form>
+      <p class="err" id="errMon" role="alert"></p>
+      <div id="monList"></div>
+      <p class="hint">Después de agregar una moneda, guarda su tipo de cambio y vuelve a compartirles su acceso a tus remeseros para que la vean. Las remesas que ya registraste con una moneda que quites se conservan.</p>
+    </section>
+
+    <section class="card adm-only" aria-label="Tipo de cambio">
+      <h2>Tipo de cambio a CUP</h2>
+      <form id="fTasa" class="stack" novalidate>
+        <div class="row2">
+          <label>Remesero<select id="tRem"></select></label>
+          <label>Moneda<select id="tMoneda"></select></label>
+        </div>
+        <label>Límite de cantidad (opcional)<input id="tTope" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej. 50"></label>
+        <label><span id="tBajaL">CUP por cada 1 (cualquier cantidad)</span><input id="tBaja" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
+        <label id="tAltaW" hidden><span id="tAltaL">CUP por cada 1 desde el límite</span><input id="tAlta" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
+        <p class="err" id="errTasa" role="alert"></p>
+        <button class="btn" type="submit">Guardar tipo de cambio</button>
+      </form>
+      <p class="hint">Elige "Todos los remeseros" o uno en particular: el tipo de cambio de un remesero tiene prioridad sobre el general. Con un límite, las remesas menores al límite usan el primer tipo y las que son iguales o mayores usan el segundo. Al marcar una remesa como pagada se calcula sola, se guarda el tipo de cambio que le tocó y se descuenta del crédito. Un cambio posterior no altera lo ya descontado.</p>
+      <div id="tasaList" style="margin-top:12px"></div>
+    </section>
+
+    <section class="card adm-only" aria-label="Crédito de remeseros">
+      <h2>Crédito de remeseros</h2>
+      <form id="fCred" class="stack" novalidate>
+        <label>Remesero<select id="cRem"></select></label>
+        <div class="row">
+          <label>Crédito a agregar en CUP<input id="cCant" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
+          <label>Moneda<input id="cMoneda" value="CUP" readonly aria-readonly="true"></label>
+        </div>
+        <p class="err" id="errCred" role="alert"></p>
+        <button class="btn" type="submit">Agregar crédito</button>
+      </form>
+      <p class="hint">El crédito se agrega solo en CUP. Cada remesa que se marque como pagada se descuenta en CUP: las de CUP por su valor y las de otras monedas con el tipo de cambio guardado. Si la vuelves a marcar como pendiente, el crédito se devuelve.</p>
+      <div id="credList" style="margin-top:12px"></div>
+    </section>
+
+    <section class="card" aria-label="Nueva remesa">
+      <h2>Nueva remesa</h2>
+      <form id="f" class="stack" novalidate>
+        <label class="adm-only">Remesero<select id="selRem"></select></label>
+        <label>Nombre de quien recibe<input id="nombre" type="text" autocomplete="off" placeholder="Ej. María Pérez"></label>
+        <div class="row">
+          <label>Cantidad recibida<input id="cantidad" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
+          <label>Moneda<select id="moneda"></select></label>
+        </div>
+        <div class="seg" role="radiogroup" aria-label="Estado del pago">
+          <label><input type="radio" name="estado" value="pendiente" checked><span>Pendiente</span></label>
+          <label><input type="radio" name="estado" value="pagada"><span>Pagada</span></label>
+        </div>
+        <p class="err" id="err" role="alert"></p>
+        <button class="btn" type="submit">Guardar remesa</button>
+      </form>
+    </section>
+
+    <section class="card adm-only" id="resumen" aria-label="Resumen"></section>
+    <div class="chips rem-only" id="totals"></div>
+
+    <div class="filters" id="filters">
+      <button class="btn ghost small" data-f="todas" aria-pressed="true" type="button">Todas</button>
+      <button class="btn ghost small" data-f="pendiente" aria-pressed="false" type="button">Pendientes</button>
+      <button class="btn ghost small" data-f="pagada" aria-pressed="false" type="button">Pagadas</button>
+      <select id="fRem" class="adm-only" aria-label="Filtrar por remesero"></select>
+    </div>
+    <ul id="list"></ul>
+
+    <section class="card adm-only" aria-label="Datos y reportes">
+      <h2>Datos y reportes</h2>
+      <div class="tools">
+        <button class="btn ghost small" id="expTodo" type="button">Exportar todo</button>
+        <button class="btn ghost small" data-import type="button">Importar actualizaciones</button>
+        <button class="btn ghost small" data-paste type="button">Pegar texto</button>
+      </div>
+      <p class="hint">Cuando tus remeseros te manden su actualización por WhatsApp, toca "Importar actualizaciones" y elige uno o varios archivos. Las remesas nuevas y los cambios se suman sin duplicarse. "Exportar todo" es tu base de datos completa: guárdala en un lugar privado, incluye los accesos de tus remeseros.</p>
+      <h2 style="margin-top:16px">PDF de fin de mes</h2>
+      <div class="row2">
+        <label>Mes<input id="mes" type="month"></label>
+        <label>Remesero<select id="pdfRem"></select></label>
+      </div>
+      <button class="btn" id="pdfBtn" type="button" style="margin-top:10px">Crear PDF</button>
+    </section>
+
+    <section class="card rem-only" aria-label="Enviar mi actualización">
+      <h2>Enviar mi actualización</h2>
+      <p class="hint" style="margin:0 0 10px">Cada vez que registres o cambies remesas, toca el botón para crear tu archivo de actualización y mándaselo al administrador por WhatsApp u otra app.</p>
+      <button class="btn" id="enviar" type="button">Crear y compartir mi actualización</button>
+    </section>
+  </div>
+  <input id="fileImp" type="file" multiple hidden>
+</main>
+
+<script>
+(function(){
+  var DBK="rem:v2:db",SK="rem:v2:ses";
+  var MONEDAS_BASE=["Zelle","IBAM","PayPal EUR","PayPal USD","MXN","Western"];
+  var db={admin:null,remeseros:[],remesas:[],creditos:[],tasas:[],borradas:{},monedas:MONEDAS_BASE.slice()},cloud={db:null,uid:null,owner:false,subs:{},maps:{},got:{},uidByRid:{},tok:0,key:"",timer:null,synced:false},ses=null,filtro="todas",remF="",conf=null,dlCap=null;
+  var $=function(id){return document.getElementById(id)};
+  function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
+  var acc=null,impOk=false;
+  function msg(t){if(acc){if(t)acc.push(t);return;}$("msg").textContent=t||"";}
+  try{claude.use("downloads").then(function(d){dlCap=d;});}catch(e){}
+
+  function loadAll(){
+    try{var r=localStorage.getItem(DBK);if(r){var d=JSON.parse(r);if(d&&Array.isArray(d.remeseros)&&Array.isArray(d.remesas)){db=d;db.admin=d.admin||null;db.creditos=Array.isArray(d.creditos)?d.creditos:[];db.tasas=migTasas(d.tasas);db.borradas=d.borradas&&typeof d.borradas==="object"&&!Array.isArray(d.borradas)?d.borradas:{};db.monedas=(Array.isArray(d.monedas)?d.monedas.filter(monedaOk).slice(0,40):[]);if(!db.monedas.length)db.monedas=MONEDAS_BASE.slice();}}}catch(e){}
+    try{var s=localStorage.getItem(SK);if(s)ses=JSON.parse(s);}catch(e){ses=null;}
+  }
+  function saveDb(){try{localStorage.setItem(DBK,JSON.stringify(db));}catch(e){msg("No se pudo guardar en este dispositivo.");}if(cloud.db)pushAll();}
+  function saveSes(){try{if(ses)localStorage.setItem(SK,JSON.stringify(ses));else localStorage.removeItem(SK);}catch(e){}}
+
+  function monedaOk(m){return typeof m==="string"&&m.length>=2&&m.length<=24&&/^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u.test(m);}
+  function setMonedas(arr){
+    if(!Array.isArray(arr))return;
+    var ms=arr.filter(monedaOk).slice(0,40);
+    if(ms.length)db.monedas=ms;
+  }
+  function mergeMonedas(arr){
+    if(!Array.isArray(arr))return;
+    arr.filter(monedaOk).forEach(function(m){
+      if(!db.monedas.some(function(x){return x.toLowerCase()===m.toLowerCase();})&&db.monedas.length<40)db.monedas.push(m);
+    });
+  }
+  function rnd(n){return Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(n)),function(x){return ("0"+x.toString(16)).slice(-2);}).join("");}
+  async function hash(pin,salt){
+    var b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+":"+pin));
+    return Array.prototype.map.call(new Uint8Array(b),function(x){return ("0"+x.toString(16)).slice(-2);}).join("");
+  }
+  function pinOk(p){return /^\d{4,8}$/.test(p);}
+  function remById(id){return db.remeseros.filter(function(r){return r.id===id;})[0];}
+  function remName(id){var r=remById(id);return r?r.nombre:"Sin remesero";}
+  function slug(s){return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").replace(/^-|-$/g,"").toLowerCase()||"remesero";}
+  function fmt(n,c){
+    try{return new Intl.NumberFormat("es",{style:"currency",currency:c}).format(n);}
+    catch(e){return n.toLocaleString("es",{minimumFractionDigits:2,maximumFractionDigits:2})+" "+c;}
+  }
+  function parseNum(s){
+    s=String(s).trim().replace(/\s/g,"");
+    if(!s)return NaN;
+    if(s.indexOf(",")>-1&&s.indexOf(".")>-1){s=s.lastIndexOf(",")>s.lastIndexOf(".")?s.replace(/\./g,"").replace(",","."):s.replace(/,/g,"");}
+    else if(s.indexOf(",")>-1){s=s.replace(",",".");}
+    return /^\d*\.?\d+$/.test(s)?parseFloat(s):NaN;
+  }
+  function ymOf(iso){var d=new Date(iso);return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2);}
+  function mine(){return db.remesas.filter(function(r){return ses.rol==="admin"||r.rid===ses.rid;}).sort(function(a,b){return a.fecha<b.fecha?1:-1;});}
+
+  var sel=$("moneda");
+  function fillMonedas(){
+    [["moneda",false],["tMoneda",true]].forEach(function(p){
+      var s=$(p[0]),v=s.value;s.textContent="";
+      db.monedas.forEach(function(m){if(p[1]&&m==="CUP")return;var o=el("option",null,m);o.value=m;s.appendChild(o);});
+      if(v&&db.monedas.indexOf(v)>-1)s.value=v;
+    });
+  }
+  fillMonedas();
+
+  // ---------- vistas
+  function show(){
+    if(ses&&ses.rol==="rem"&&!remById(ses.rid))ses=null;
+    if(ses&&ses.rol==="admin"&&!db.admin)ses=null;
+    saveSes();
+    var ck=ses?ses.rol+":"+(ses.rid||""):"";
+    if(ck!==cloud.key){cloud.key=ck;if(ses)startCloud();else stopCloud();}
+    var logged=!!ses,hasUsers=!!db.admin||db.remeseros.length>0;
+    $("vSetup").hidden=logged||hasUsers;
+    $("vLogin").hidden=logged||!hasUsers;
+    $("app").hidden=!logged;
+    document.body.setAttribute("data-role",logged?ses.rol:"");
+    if(!logged){
+      var u=$("lUser");u.textContent="";
+      if(db.admin){var a=el("option",null,"Administrador");a.value="admin";u.appendChild(a);}
+      db.remeseros.forEach(function(r){var o=el("option",null,"Remesero: "+r.nombre);o.value=r.id;u.appendChild(o);});
+      return;
+    }
+    $("who").textContent=ses.rol==="admin"?"Administrador":"Remesero: "+remById(ses.rid).nombre;
+    $("whoSub").textContent=ses.rol==="admin"?"Tienes acceso a todo.":"Registra tus remesas y márcalas como pendiente o pagada.";
+    if(!$("mes").value){var n=new Date();$("mes").value=n.getFullYear()+"-"+("0"+(n.getMonth()+1)).slice(-2);}
+    render();
+  }
+
+  function fillSelect(id,withAll,keep){
+    var s=$(id),v=keep?s.value:"";s.textContent="";
+    if(withAll){var o=el("option",null,"Todos los remeseros");o.value="";s.appendChild(o);}
+    db.remeseros.slice().sort(function(a,b){return a.nombre.localeCompare(b.nombre,"es");}).forEach(function(r){var p=el("option",null,r.nombre);p.value=r.id;s.appendChild(p);});
+    if(v&&remById(v))s.value=v;
+  }
+
+  function renderRemeseros(){
+    var box=$("remList");box.textContent="";
+    if(!db.remeseros.length){box.appendChild(el("p","hint","Aún no hay remeseros. Agrega el primero arriba."));return;}
+    db.remeseros.forEach(function(r){
+      var mias=db.remesas.filter(function(x){return x.rid===r.id;});
+      var row=el("div","sumrow");
+      row.appendChild(el("strong","grow",r.nombre));
+      row.appendChild(el("span","hint",mias.length+(mias.length===1?" remesa":" remesas")+(cloud.uidByRid[r.id]?", conectado a la nube":"")));
+      var b1=el("button","btn ghost small","Compartir acceso");b1.type="button";
+      b1.addEventListener("click",function(){
+        compartir("acceso-"+slug(r.nombre)+".json",JSON.stringify({tipo:"acceso",version:1,remesero:{id:r.id,nombre:r.nombre,salt:r.salt,hash:r.hash},monedas:db.monedas}),"Acceso de "+r.nombre,"Acceso listo para "+r.nombre+".");
+      });
+      var k="r:"+r.id;
+      var b2=el("button","btn ghost small"+(conf===k?" danger":""),conf===k?"¿Eliminar con sus "+mias.length+" remesas? Toca otra vez":"Eliminar");b2.type="button";
+      b2.addEventListener("click",function(){
+        if(conf===k){
+          db.remeseros=db.remeseros.filter(function(x){return x.id!==r.id;});
+          db.remesas=db.remesas.filter(function(x){return x.rid!==r.id;});
+          db.creditos=db.creditos.filter(function(x){return x.rid!==r.id;});
+          db.tasas=db.tasas.filter(function(x){return x.rid!==r.id;});
+          conf=null;saveDb();msg("Remesero eliminado.");show();
+        }else{conf=k;renderRemeseros();}
+      });
+      var a=el("div","actions");a.appendChild(b1);a.appendChild(b2);row.appendChild(a);
+      box.appendChild(row);
+    });
+  }
+
+  // tipo de cambio fijado en cada remesa pagada
+  function normTasas(){
+    db.remesas.forEach(function(x){
+      if(x.estado!=="pagada"||x.moneda==="CUP"){delete x.tasa;return;}
+      if(!(x.tasa>0)){var t=tasaPara(x.rid,x.moneda,x.cantidad);if(t>0)x.tasa=t;}
+    });
+  }
+  function cleanTasa(r){
+    if(!r||typeof r.moneda!=="string"||!monedaOk(r.moneda)||r.moneda==="CUP"||!(+r.baja>0))return null;
+    var tope=+r.tope>0?+r.tope:0,alta=+r.alta>0?+r.alta:0;
+    if(tope&&!alta)return null;
+    return {id:String(r.id||rnd(6)).slice(0,40),rid:typeof r.rid==="string"?r.rid.slice(0,40):"",moneda:r.moneda,tope:tope,baja:+r.baja,alta:tope?alta:0};
+  }
+  function migTasas(t){
+    if(Array.isArray(t))return t.map(cleanTasa).filter(Boolean);
+    var out=[];
+    if(t&&typeof t==="object")Object.keys(t).forEach(function(k){if(monedaOk(k)&&k!=="CUP"&&+t[k]>0)out.push({id:rnd(6),rid:"",moneda:k,tope:0,baja:+t[k],alta:0});});
+    return out;
+  }
+  // tipo de cambio que le toca a una remesa: el del remesero, o si no hay, el general; menor que el límite = baja, igual o mayor = alta
+  function tasaPara(rid,moneda,cant){
+    var r=null;
+    db.tasas.forEach(function(t){if(t.moneda===moneda&&t.rid==="")r=t;});
+    db.tasas.forEach(function(t){if(t.moneda===moneda&&t.rid===rid&&rid)r=t;});
+    if(!r)return 0;
+    return r.tope>0&&cant>=r.tope?r.alta:r.baja;
+  }
+  function aCup(x){return x.moneda==="CUP"?x.cantidad:(x.tasa>0?Math.round(x.cantidad*x.tasa*100)/100:null);}
+  // crédito disponible (CUP) = crédito agregado - remesas pagadas convertidas a CUP
+  function saldo(rid){
+    var s={c:0,p:0,sin:0,uso:false};
+    db.creditos.forEach(function(c){if(c.rid===rid&&c.moneda==="CUP"){s.c+=c.cantidad;s.uso=true;}});
+    db.remesas.forEach(function(x){
+      if(x.rid!==rid||x.estado!=="pagada")return;
+      var v=aCup(x);s.uso=true;
+      if(v===null)s.sin++;else s.p+=v;
+    });
+    return s;
+  }
+  function renderTasas(){
+    var box=$("tasaList");box.textContent="";
+    if(!db.tasas.length){box.appendChild(el("p","hint","Aún no hay tipos de cambio. Sin uno, las remesas pagadas no se descuentan del crédito."));return;}
+    db.tasas.slice().sort(function(a,b){return (a.rid?remName(a.rid):"").localeCompare(b.rid?remName(b.rid):"","es")||a.moneda.localeCompare(b.moneda);}).forEach(function(t){
+      var row=el("div","sumrow"),k="t:"+t.id;
+      row.appendChild(el("strong",null,t.moneda));
+      row.appendChild(el("span","hint",t.rid?(remById(t.rid)?remName(t.rid):"Remesero eliminado"):"Todos los remeseros"));
+      var lim=t.tope>0?t.tope.toLocaleString("es"):"";
+      row.appendChild(el("span","grow",t.tope>0?"menos de "+lim+": "+fmt(t.baja,"CUP")+"; "+lim+" o más: "+fmt(t.alta,"CUP"):"1 = "+fmt(t.baja,"CUP")));
+      var b=el("button","btn ghost small"+(conf===k?" danger":""),conf===k?"¿Quitar? Toca otra vez":"Quitar");b.type="button";
+      b.addEventListener("click",function(){
+        if(conf===k){db.tasas=db.tasas.filter(function(x){return x.id!==t.id;});conf=null;saveDb();}else{conf=k;}
+        render();
+      });
+      row.appendChild(b);box.appendChild(row);
+    });
+  }
+  function renderCredito(){
+    var box=$("credList");box.textContent="";
+    if(!db.remeseros.length){box.appendChild(el("p","hint","Agrega un remesero para darle crédito."));return;}
+    db.remeseros.slice().sort(function(a,b){return a.nombre.localeCompare(b.nombre,"es");}).forEach(function(r){
+      var s=saldo(r.id),row=el("div","sumrow");
+      row.appendChild(el("strong","grow",r.nombre));
+      if(!s.uso)row.appendChild(el("span","hint","Sin crédito"));
+      else{
+        var disp=Math.round((s.c-s.p)*100)/100;
+        row.appendChild(el("span",disp<0?"warn":"ok",(disp<0?"Se pasó por ":"Disponible ")+fmt(Math.abs(disp),"CUP")));
+        row.appendChild(el("span","hint","(crédito "+fmt(s.c,"CUP")+", pagado "+fmt(s.p,"CUP")+")"));
+        if(s.sin)row.appendChild(el("span","warn",s.sin===1?"1 remesa pagada sin tipo de cambio (no se descontó)":s.sin+" remesas pagadas sin tipo de cambio (no se descontaron)"));
+      }
+      box.appendChild(row);
+    });
+    var movs=db.creditos.slice().sort(function(a,b){return a.fecha<b.fecha?1:-1;});
+    if(!movs.length)return;
+    box.appendChild(el("h2",null,"Créditos agregados")).style.marginTop="14px";
+    movs.slice(0,15).forEach(function(c){
+      var row=el("div","sumrow"),k="c:"+c.id;
+      row.appendChild(el("span","hint",new Date(c.fecha).toLocaleDateString("es",{day:"numeric",month:"short"})));
+      row.appendChild(el("strong","grow",remName(c.rid)));
+      row.appendChild(el("span","ok","+"+fmt(c.cantidad,c.moneda)));
+      var b=el("button","btn ghost small"+(conf===k?" danger":""),conf===k?"¿Quitar? Toca otra vez":"Quitar");b.type="button";
+      b.addEventListener("click",function(){
+        if(conf===k){db.creditos=db.creditos.filter(function(x){return x.id!==c.id;});conf=null;saveDb();}else{conf=k;}
+        render();
+      });
+      row.appendChild(b);box.appendChild(row);
+    });
+    if(movs.length>15)box.appendChild(el("p","hint","Se muestran los últimos 15 créditos."));
+  }
+
+  function renderResumen(list){
+    var box=$("resumen");box.textContent="";
+    if(!list.length)return;
+    var cur={},rem={};
+    list.forEach(function(i){
+      var c=cur[i.moneda]||(cur[i.moneda]={t:0,p:0,d:0});
+      c.t+=i.cantidad;if(i.estado==="pagada")c.p+=i.cantidad;else c.d+=i.cantidad;
+      var o=rem[i.rid]||(rem[i.rid]={n:0,pend:{}});
+      o.n++;if(i.estado==="pendiente")o.pend[i.moneda]=(o.pend[i.moneda]||0)+i.cantidad;
+    });
+    box.appendChild(el("h2",null,"Resumen por moneda"));
+    Object.keys(cur).forEach(function(k){
+      var r=el("div","sumrow");
+      r.appendChild(el("strong",null,k));
+      r.appendChild(el("span",null,"Total "+fmt(cur[k].t,k)));
+      r.appendChild(el("span","ok","Pagado "+fmt(cur[k].p,k)));
+      r.appendChild(el("span","warn","Pendiente "+fmt(cur[k].d,k)));
+      box.appendChild(r);
+    });
+    box.appendChild(el("h2",null,"Por remesero")).style.marginTop="14px";
+    Object.keys(rem).sort(function(a,b){return remName(a).localeCompare(remName(b),"es");}).forEach(function(id){
+      var ks=Object.keys(rem[id].pend),r=el("div","sumrow");
+      r.appendChild(el("strong",null,remName(id)));
+      r.appendChild(el("span",null,rem[id].n+(rem[id].n===1?" remesa":" remesas")));
+      r.appendChild(el("span",ks.length?"warn":"ok",ks.length?"Pendiente "+ks.map(function(c){return fmt(rem[id].pend[c],c);}).join(", "):"Todo pagado"));
+      box.appendChild(r);
+    });
+  }
+
+  function render(){
+    var admin=ses.rol==="admin";
+    fillMonedas();
+    fillSelect("selRem",false,true);fillSelect("cRem",false,true);fillSelect("tRem",true,true);fillSelect("fRem",true,true);fillSelect("pdfRem",true,true);
+    if(remF&&!remById(remF))remF="";
+    $("fRem").value=remF;
+    if(admin){renderRemeseros();renderMonedas();renderTasas();renderCredito();}
+    var all=mine();
+    renderResumen(all);
+    var t=$("totals");t.textContent="";
+    if(!admin){
+      var sums={};all.forEach(function(i){if(i.estado==="pendiente")sums[i.moneda]=(sums[i.moneda]||0)+i.cantidad;});
+      var ks=Object.keys(sums);
+      if(ks.length){t.appendChild(el("span","hint","Pendiente de pago:"));ks.forEach(function(k){t.appendChild(el("span","chip",fmt(sums[k],k)));});}
+    }
+    var ul=$("list");ul.textContent="";
+    var vis=all.filter(function(i){return (filtro==="todas"||i.estado===filtro)&&(!remF||i.rid===remF);});
+    if(!vis.length){ul.appendChild(el("li","empty",all.length?"No hay remesas en este filtro.":"Aún no hay remesas. Agrega la primera con el formulario."));return;}
+    vis.forEach(function(i){
+      var li=el("li","item "+i.estado),top=el("div","top");
+      top.appendChild(el("span","name",i.nombre));
+      top.appendChild(el("span","amt",fmt(i.cantidad,i.moneda)));
+      li.appendChild(top);
+      if(admin)li.appendChild(el("div","what","Remesero: "+remName(i.rid)));
+      if(admin&&i.estado==="pagada"&&i.moneda!=="CUP")li.appendChild(el("div","what",i.tasa>0?"Descontado del crédito: "+fmt(aCup(i),"CUP")+" (1 "+i.moneda+" = "+fmt(i.tasa,"CUP")+")":"Sin tipo de cambio: no se descontó del crédito"));
+      var meta=el("div","meta"),left=el("div");
+      left.appendChild(el("span","badge",i.estado==="pagada"?"Pagada":"Pendiente"));
+      left.appendChild(el("div","date",new Date(i.fecha).toLocaleDateString("es",{day:"numeric",month:"short",year:"numeric"})));
+      meta.appendChild(left);
+      var act=el("div","actions");
+      var tog=el("button","btn ghost small",i.estado==="pagada"?"Marcar pendiente":"Marcar pagada");tog.type="button";
+      tog.addEventListener("click",function(){i.estado=i.estado==="pagada"?"pendiente":"pagada";i.mod=Date.now();normTasas();saveDb();render();});
+      act.appendChild(tog);
+      if(admin){
+        var k="x:"+i.id,del=el("button","btn ghost small"+(conf===k?" danger":""),conf===k?"¿Eliminar? Toca otra vez":"Eliminar");del.type="button";
+        del.addEventListener("click",function(){
+          if(conf===k){
+            var tm=Date.now();db.borradas[i.id]=tm;
+            db.remesas=db.remesas.filter(function(x){return x.id!==i.id;});conf=null;
+            var cu=cloud.uidByRid[i.rid];if(cu)pushDoc(cu,{id:i.id,rid:i.rid,del:true,mod:tm});
+            saveDb();
+          }else{conf=k;}
+          render();
+        });
+        act.appendChild(del);
+      }
+      meta.appendChild(act);li.appendChild(meta);ul.appendChild(li);
+    });
+  }
+
+  // ---------- sesión
+  $("crearAdmin").addEventListener("click",async function(){
+    var p=$("adPin").value,p2=$("adPin2").value,e=$("errSetup");
+    if(!pinOk(p)){e.textContent="El PIN debe tener de 4 a 8 números.";return;}
+    if(p!==p2){e.textContent="Los PIN no coinciden.";return;}
+    e.textContent="";
+    var salt=rnd(8);db.admin={salt:salt,hash:await hash(p,salt)};
+    saveDb();ses={rol:"admin"};$("adPin").value="";$("adPin2").value="";msg("");show();
+  });
+  $("entrar").addEventListener("click",async function(){
+    var id=$("lUser").value,pin=$("lPin").value,e=$("errLogin");
+    var cred=id==="admin"?db.admin:remById(id);
+    if(!cred||!pinOk(pin)||(await hash(pin,cred.salt))!==cred.hash){e.textContent="Usuario o PIN incorrecto.";return;}
+    e.textContent="";$("lPin").value="";
+    ses=id==="admin"?{rol:"admin"}:{rol:"rem",rid:id};msg("");show();
+  });
+  $("lPin").addEventListener("keydown",function(ev){if(ev.key==="Enter")$("entrar").click();});
+  $("salir").addEventListener("click",function(){ses=null;conf=null;msg("Sesión cerrada.");show();});
+
+  // ---------- remeseros
+  $("fNuevoRem").addEventListener("submit",async function(ev){
+    ev.preventDefault();
+    var n=$("rNombre").value.trim(),p=$("rPin").value,e=$("errRem");
+    if(!n){e.textContent="Escribe el nombre del remesero.";return;}
+    if(db.remeseros.some(function(r){return r.nombre.toLowerCase()===n.toLowerCase();})){e.textContent="Ya existe un remesero con ese nombre.";return;}
+    if(!pinOk(p)){e.textContent="El PIN debe tener de 4 a 8 números.";return;}
+    e.textContent="";
+    var salt=rnd(8);
+    db.remeseros.push({id:rnd(6),nombre:n,salt:salt,hash:await hash(p,salt)});
+    saveDb();$("rNombre").value="";$("rPin").value="";
+    msg("Remesero agregado. Descarga su archivo de acceso para que lo use en su celular.");render();
+  });
+
+  // ---------- monedas
+  function renderMonedas(){
+    var box=$("monList");box.textContent="";
+    db.monedas.forEach(function(m){
+      var row=el("div","sumrow"),k="m:"+m;
+      row.appendChild(el("strong","grow",m));
+      var b=el("button","btn ghost small"+(conf===k?" danger":""),conf===k?"¿Quitar? Toca otra vez":"Quitar");b.type="button";
+      b.addEventListener("click",function(){
+        if(conf===k){
+          if(db.monedas.length<=1){conf=null;msg("Debe quedar al menos una moneda.");render();return;}
+          db.monedas=db.monedas.filter(function(x){return x!==m;});conf=null;saveDb();
+        }else{conf=k;}
+        render();
+      });
+      row.appendChild(b);box.appendChild(row);
+    });
+  }
+  $("fMon").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var n=$("mNombre").value.trim().replace(/\s+/g," "),e=$("errMon");
+    if(!monedaOk(n)){e.textContent="Escribe un nombre de 2 a 24 letras o números, por ejemplo Bizum.";$("mNombre").focus();return;}
+    if(db.monedas.some(function(m){return m.toLowerCase()===n.toLowerCase();})){e.textContent="Esa moneda ya está en la lista.";return;}
+    if(db.monedas.length>=40){e.textContent="Ya tienes el máximo de 40 monedas.";return;}
+    e.textContent="";db.monedas.push(n);saveDb();$("mNombre").value="";
+    msg("Moneda agregada: "+n+". Guarda su tipo de cambio y vuelve a compartirles su acceso a tus remeseros.");render();
+  });
+
+  // ---------- tipo de cambio
+  function actTasaLabels(){
+    var tope=parseNum($("tTope").value),h=!(tope>0),tl=h?"":tope.toLocaleString("es");
+    $("tAltaW").hidden=h;
+    $("tBajaL").textContent=h?"CUP por cada 1 (cualquier cantidad)":"CUP por cada 1 si es menos de "+tl;
+    $("tAltaL").textContent="CUP por cada 1 si es "+tl+" o más";
+  }
+  $("tTope").addEventListener("input",actTasaLabels);
+  $("fTasa").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var rid=$("tRem").value,m=$("tMoneda").value,e=$("errTasa");
+    var topeTxt=$("tTope").value.trim(),tope=topeTxt?parseNum(topeTxt):0,baja=parseNum($("tBaja").value),alta=parseNum($("tAlta").value);
+    if(topeTxt&&!(tope>0)){e.textContent="Escribe un límite válido, por ejemplo 50.";$("tTope").focus();return;}
+    if(!(baja>0)){e.textContent="Escribe cuántos CUP vale 1 "+m+".";$("tBaja").focus();return;}
+    if(tope>0&&!(alta>0)){e.textContent="Escribe el tipo de cambio para "+tope.toLocaleString("es")+" o más.";$("tAlta").focus();return;}
+    e.textContent="";
+    var rule={id:rnd(6),rid:rid,moneda:m,tope:tope>0?tope:0,baja:baja,alta:tope>0?alta:0};
+    var i=db.tasas.map(function(t){return t.rid+"|"+t.moneda;}).indexOf(rid+"|"+m);
+    if(i>-1){rule.id=db.tasas[i].id;db.tasas[i]=rule;}else db.tasas.push(rule);
+    normTasas();saveDb();
+    $("tTope").value="";$("tBaja").value="";$("tAlta").value="";actTasaLabels();
+    msg("Tipo de cambio guardado para "+(rid?remName(rid):"todos los remeseros")+" en "+m+".");render();
+  });
+
+  // ---------- crédito
+  $("fCred").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var rid=$("cRem").value,cant=parseNum($("cCant").value),e=$("errCred");
+    if(!rid){e.textContent="Primero agrega un remesero.";return;}
+    if(!(cant>0)){e.textContent="Escribe una cantidad mayor que cero.";$("cCant").focus();return;}
+    e.textContent="";
+    db.creditos.push({id:rnd(8),rid:rid,moneda:"CUP",cantidad:cant,fecha:new Date().toISOString(),mod:Date.now()});
+    saveDb();$("cCant").value="";msg("Crédito agregado a "+remName(rid)+".");render();
+  });
+
+  // ---------- remesas
+  $("f").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var nombre=$("nombre").value.trim(),cant=parseNum($("cantidad").value),e=$("err");
+    var rid=ses.rol==="admin"?$("selRem").value:ses.rid;
+    if(!rid){e.textContent="Primero agrega un remesero.";return;}
+    if(!nombre){e.textContent="Escribe el nombre de quien recibe.";$("nombre").focus();return;}
+    if(!(cant>0)){e.textContent="Escribe una cantidad mayor que cero.";$("cantidad").focus();return;}
+    e.textContent="";
+    var now=Date.now();
+    db.remesas.push({id:rnd(8),rid:rid,nombre:nombre,cantidad:cant,moneda:sel.value,estado:document.querySelector('input[name="estado"]:checked').value,fecha:new Date().toISOString(),mod:now});
+    normTasas();saveDb();$("nombre").value="";$("cantidad").value="";$("nombre").focus();render();
+  });
+  $("filters").addEventListener("click",function(ev){
+    var b=ev.target.closest("button[data-f]");if(!b)return;
+    filtro=b.getAttribute("data-f");
+    Array.prototype.forEach.call($("filters").querySelectorAll("button"),function(x){x.setAttribute("aria-pressed",x===b?"true":"false");});
+    conf=null;render();
+  });
+  $("fRem").addEventListener("change",function(ev){remF=ev.target.value;render();});
+
+  // ---------- archivos
+  function guardar(name,data){
+    return new Promise(function(res,rej){
+      try{
+        var blob=new Blob([data],{type:/\.pdf$/i.test(name)?"application/pdf":"application/json"});
+        var u=URL.createObjectURL(blob),a=document.createElement("a");
+        a.href=u;a.download=name;a.style.display="none";document.body.appendChild(a);a.click();
+        setTimeout(function(){a.remove();URL.revokeObjectURL(u);},4000);
+        res();
+      }catch(e){rej(e);}
+    });
+  }
+  function saveFile(name,data,ok){
+    guardar(name,data).then(function(){msg(ok);}).catch(function(){msg("No se pudo guardar el archivo.");});
+  }
+  function today(){return new Date().toISOString().slice(0,10);}
+  $("expTodo").addEventListener("click",function(){
+    saveFile("respaldo-remesas-"+today()+".json",JSON.stringify({tipo:"respaldo",version:1,admin:db.admin,remeseros:db.remeseros,remesas:db.remesas,creditos:db.creditos,tasas:db.tasas,borradas:db.borradas,monedas:db.monedas}),"Respaldo exportado: "+db.remeseros.length+" remeseros y "+db.remesas.length+" remesas.");
+  });
+  $("enviar").addEventListener("click",function(){
+    var r=remById(ses.rid),mias=db.remesas.filter(function(x){return x.rid===ses.rid;});
+    if(!mias.length){msg("Aún no tienes remesas para enviar.");return;}
+    compartir("actualizacion-"+slug(r.nombre)+"-"+today()+".json",JSON.stringify({tipo:"remesas",version:1,rid:r.id,nombre:r.nombre,remesas:mias}),"Actualización de "+r.nombre,"Actualización lista con "+mias.length+(mias.length===1?" remesa.":" remesas."));
+  });
+
+  // ---------- compartir: hoja de compartir del teléfono, descarga o texto para copiar
+  function mostrarTexto(name,text,ok){
+    $("outTxt").value=text;$("outName").textContent=name;
+    $("btnShareTxt").hidden=!navigator.share;
+    $("boxOut").hidden=false;$("btnVerTexto").hidden=true;msg(ok||"");
+    try{$("boxOut").scrollIntoView({behavior:"smooth",block:"center"});}catch(e){}
+  }
+  async function compartir(name,text,titulo,ok){
+    var file=null;
+    try{file=new File([text],name,{type:"application/json"});}catch(e){}
+    try{
+      if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+        await navigator.share({files:[file],title:titulo});
+        msg(ok+" Enviado desde tu teléfono.");return;
+      }
+    }catch(e){
+      if(e&&e.name==="AbortError"){msg("Envío cancelado.");return;}
+    }
+    try{
+      await guardar(name,text);
+      msg(ok+" El archivo se guardó en tu dispositivo: adjúntalo en WhatsApp u otra app. Si no lo encuentras, toca de nuevo y usa Copiar texto.");
+      $("btnVerTexto").hidden=false;$("btnVerTexto").onclick=function(){mostrarTexto(name,text,"");};
+      return;
+    }catch(e){}
+    mostrarTexto(name,text,ok+" Copia el texto y pégalo en un mensaje.");
+  }
+  $("btnCopiar").addEventListener("click",async function(){
+    var t=$("outTxt").value;
+    try{await navigator.clipboard.writeText(t);msg("Texto copiado. Pégalo en un mensaje de WhatsApp.");return;}catch(e){}
+    $("outTxt").focus();$("outTxt").select();
+    try{document.execCommand("copy");msg("Texto copiado. Pégalo en un mensaje de WhatsApp.");}
+    catch(e){msg("Mantén presionado el texto, elige Seleccionar todo y luego Copiar.");}
+  });
+  $("btnShareTxt").addEventListener("click",function(){
+    if(!navigator.share)return;
+    navigator.share({title:$("outName").textContent,text:$("outTxt").value}).catch(function(e){if(!e||e.name!=="AbortError")msg("No se pudo abrir la hoja de compartir. Usa Copiar texto.");});
+  });
+  $("btnCerrarOut").addEventListener("click",function(){$("boxOut").hidden=true;$("outTxt").value="";});
+  Array.prototype.forEach.call(document.querySelectorAll("[data-paste]"),function(b){b.addEventListener("click",function(){
+    $("boxIn").hidden=false;$("inTxt").focus();
+    try{$("boxIn").scrollIntoView({behavior:"smooth",block:"center"});}catch(e){}
+  });});
+  $("btnImpTxt").addEventListener("click",function(){
+    var t=$("inTxt").value.trim();
+    if(!t){msg("Pega primero el texto que recibiste.");return;}
+    impOk=false;importar(t);
+    if(impOk){$("inTxt").value="";$("boxIn").hidden=true;}
+  });
+  $("btnCerrarIn").addEventListener("click",function(){$("boxIn").hidden=true;});
+
+  function cleanRem(x){
+    if(!x||typeof x.id!=="string"||typeof x.rid!=="string"||typeof x.nombre!=="string"||!(x.cantidad>0)||!monedaOk(String(x.moneda))||isNaN(new Date(x.fecha).getTime()))return null;
+    var o={id:x.id.slice(0,40),rid:x.rid.slice(0,40),nombre:x.nombre.slice(0,120),cantidad:+x.cantidad,moneda:x.moneda,estado:x.estado==="pagada"?"pagada":"pendiente",fecha:new Date(x.fecha).toISOString(),mod:+x.mod||0};
+    if(+x.tasa>0)o.tasa=+x.tasa;
+    return o;
+  }
+  function cleanCred(r){
+    return r&&typeof r.id==="string"&&typeof r.nombre==="string"&&typeof r.salt==="string"&&typeof r.hash==="string"?{id:r.id.slice(0,40),nombre:r.nombre.slice(0,80),salt:r.salt,hash:r.hash}:null;
+  }
+  function mergeRem(arr){
+    var add=0,upd=0,skip=0;
+    arr.forEach(function(raw){
+      var x=cleanRem(raw);
+      if(!x||!remById(x.rid)||db.borradas[x.id]>=x.mod){skip++;return;}
+      var e=db.remesas.filter(function(y){return y.id===x.id;})[0];
+      if(!e){db.remesas.push(x);add++;}
+      else if(x.mod>e.mod){Object.assign(e,x);upd++;}
+    });
+    return {add:add,upd:upd,skip:skip};
+  }
+  function mergeBorradas(b){
+    if(!b||typeof b!=="object"||Array.isArray(b))return;
+    Object.keys(b).forEach(function(id){
+      var m=+b[id];
+      if(!(m>0)||db.borradas[id]>=m)return;
+      db.borradas[id]=m;
+      db.remesas=db.remesas.filter(function(x){return !(x.id===id&&(x.mod||0)<=m);});
+    });
+  }
+  function mergeTasas(t){
+    if(!t)return;
+    var arr=Array.isArray(t)?t.map(cleanTasa).filter(Boolean):migTasas(t);
+    arr.forEach(function(r){
+      if(r.rid&&!remById(r.rid))return;
+      if(db.tasas.some(function(y){return y.rid===r.rid&&y.moneda===r.moneda;}))return;
+      db.tasas.push(r);
+    });
+  }
+  function mergeCred(arr){
+    if(!Array.isArray(arr))return;
+    arr.forEach(function(x){
+      if(!x||typeof x.id!=="string"||typeof x.rid!=="string"||!(x.cantidad>0)||!/^[A-Z]{3}$/.test(String(x.moneda))||isNaN(new Date(x.fecha).getTime())||!remById(x.rid))return;
+      if(db.creditos.some(function(y){return y.id===x.id;}))return;
+      db.creditos.push({id:x.id.slice(0,40),rid:x.rid.slice(0,40),moneda:x.moneda,cantidad:+x.cantidad,fecha:new Date(x.fecha).toISOString(),mod:+x.mod||0});
+    });
+  }
+  function importar(t){
+    var d;try{d=JSON.parse(t);}catch(e){msg("El archivo no es válido.");return;}
+    if(!d||typeof d!=="object"){msg("El archivo no es válido.");return;}
+    var admin=ses&&ses.rol==="admin";
+    if(d.tipo==="acceso"){
+      var c=cleanCred(d.remesero);if(!c){msg("El archivo de acceso está incompleto.");return;}
+      if(!db.admin)setMonedas(d.monedas);
+      if(ses&&!admin){msg("Cierra sesión para importar un acceso.");return;}
+      var i=db.remeseros.map(function(r){return r.id;}).indexOf(c.id);
+      if(i>-1)db.remeseros[i]=c;else db.remeseros.push(c);
+      saveDb();impOk=true;msg("Acceso importado. Ya puedes iniciar sesión como "+c.nombre+".");show();return;
+    }
+    if(d.tipo==="remesas"&&Array.isArray(d.remesas)){
+      if(!admin){msg("Inicia sesión como administrador para importar remesas.");return;}
+      var r1=mergeRem(d.remesas);normTasas();saveDb();
+      impOk=true;msg((d.nombre?String(d.nombre).slice(0,60)+": ":"")+r1.add+(r1.add===1?" remesa nueva, ":" remesas nuevas, ")+r1.upd+" actualizadas"+(r1.skip?", "+r1.skip+" omitidas (remesero desconocido o datos incompletos).":"."));render();return;
+    }
+    if(d.tipo==="respaldo"&&Array.isArray(d.remeseros)&&Array.isArray(d.remesas)){
+      if(ses&&!admin){msg("Solo el administrador puede importar un respaldo.");return;}
+      d.remeseros.map(cleanCred).forEach(function(c){
+        if(!c)return;
+        var i=db.remeseros.map(function(r){return r.id;}).indexOf(c.id);
+        if(i>-1)db.remeseros[i]=c;else db.remeseros.push(c);
+      });
+      if(!db.admin&&d.admin&&typeof d.admin.salt==="string"&&typeof d.admin.hash==="string")db.admin={salt:d.admin.salt,hash:d.admin.hash};
+      mergeBorradas(d.borradas);mergeMonedas(d.monedas);var r2=mergeRem(d.remesas);mergeCred(d.creditos);mergeTasas(d.tasas);normTasas();saveDb();
+      impOk=true;msg("Respaldo importado: "+r2.add+" remesas nuevas, "+r2.upd+" actualizadas.");show();return;
+    }
+    msg("No reconozco este archivo.");
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-import]"),function(b){b.addEventListener("click",function(){$("fileImp").click();});});
+  $("fileImp").addEventListener("change",function(ev){
+    var inp=ev.target,fs=Array.prototype.slice.call(inp.files||[]);
+    if(!fs.length)return;
+    Promise.all(fs.map(function(f){return new Promise(function(res){
+      var r=new FileReader();r.onload=function(){res(String(r.result));};r.onerror=function(){res(null);};r.readAsText(f);
+    });})).then(function(txts){
+      var multi=txts.length>1;
+      if(multi)acc=[];
+      txts.forEach(function(t,k){
+        if(multi)acc.push(fs[k].name+":");
+        if(t===null){msg("No se pudo leer el archivo.");return;}
+        importar(t);
+      });
+      if(multi){var m=acc.join(" ");acc=null;msg(m);}
+      inp.value="";
+    });
+  });
+
+  // ---------- PDF de fin de mes
+  function num(n){return n.toLocaleString("es",{minimumFractionDigits:2,maximumFractionDigits:2}).replace(/[\s\u00a0\u202f]/g," ");}
+  $("pdfBtn").addEventListener("click",function(){
+    var ym=$("mes").value;
+    if(!ym){msg("Elige el mes del reporte.");return;}
+    if(!window.jspdf){msg("No se pudo cargar el generador de PDF. Revisa tu conexión.");return;}
+    var only=$("pdfRem").value;
+    var rems=db.remeseros.filter(function(r){return !only||r.id===only;}).sort(function(a,b){return a.nombre.localeCompare(b.nombre,"es");});
+    var datos=rems.map(function(r){
+      return {r:r,lista:db.remesas.filter(function(x){return x.rid===r.id&&ymOf(x.fecha)===ym;}).sort(function(a,b){return a.fecha<b.fecha?-1:1;})};
+    }).filter(function(g){return only||g.lista.length;});
+    if(!datos.length){msg("No hay remesas en ese mes.");return;}
+    var parts=ym.split("-"),mesTxt=new Date(+parts[0],+parts[1]-1,1).toLocaleDateString("es",{month:"long",year:"numeric"});
+    var doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),y=20;
+    function need(h){if(y+h>284){doc.addPage();y=20;}}
+    doc.setFont("helvetica","bold");doc.setFontSize(17);doc.text("Remesas recibidas - "+mesTxt,15,y);y+=7;
+    doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text("Creado el "+new Date().toLocaleDateString("es",{day:"numeric",month:"long",year:"numeric"}),15,y);y+=10;
+    datos.forEach(function(g){
+      need(30);
+      doc.setFont("helvetica","bold");doc.setFontSize(13);doc.text(g.r.nombre,15,y);y+=7;
+      if(!g.lista.length){doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text("Sin remesas este mes.",15,y);y+=10;return;}
+      doc.setFontSize(9);doc.text("Fecha",15,y);doc.text("Quien recibe",38,y);doc.text("Moneda",112,y);doc.text("Cantidad",138,y);doc.text("Estado",172,y);y+=2;
+      doc.line(15,y,195,y);y+=5;
+      doc.setFont("helvetica","normal");doc.setFontSize(10);
+      var tot={};
+      g.lista.forEach(function(x){
+        need(8);
+        doc.text(new Date(x.fecha).toLocaleDateString("es",{day:"2-digit",month:"2-digit"}),15,y);
+        doc.text(doc.splitTextToSize(x.nombre,68)[0],38,y);
+        doc.text(x.moneda,112,y);doc.text(num(x.cantidad),138,y);doc.text(x.estado==="pagada"?"Pagada":"Pendiente",172,y);
+        y+=6;
+        var t=tot[x.moneda]||(tot[x.moneda]={t:0,p:0,d:0});
+        t.t+=x.cantidad;if(x.estado==="pagada")t.p+=x.cantidad;else t.d+=x.cantidad;
+      });
+      y+=2;doc.setFont("helvetica","bold");
+      Object.keys(tot).forEach(function(k){
+        need(8);
+        doc.text("Total recibido "+k+": "+num(tot[k].t)+"   (pagado "+num(tot[k].p)+", pendiente "+num(tot[k].d)+")",15,y);y+=6;
+      });
+      y+=8;
+    });
+    var out;try{out=doc.output("arraybuffer");}catch(e){msg("No se pudo crear el PDF.");return;}
+    saveFile("remesas-"+ym+(only?"-"+slug(remName(only)):"")+".pdf",out,"PDF listo.");
+  });
+
+  // ---------- sincronización en la nube (con internet y cuenta de Claude)
+  function setCloud(t){var e=$("cloud");if(e)e.textContent=t||"";}
+  function horaTxt(){return new Date().toLocaleTimeString("es",{hour:"2-digit",minute:"2-digit"});}
+  function cloudView(l){return {id:l.id,rid:l.rid,nombre:l.nombre,cantidad:l.cantidad,moneda:l.moneda,estado:l.estado,fecha:l.fecha,mod:l.mod||0};}
+  function stopCloud(){
+    cloud.tok++;clearTimeout(cloud.timer);
+    Object.keys(cloud.subs).forEach(function(k){try{cloud.subs[k]();}catch(e){}});
+    cloud.subs={};cloud.maps={};cloud.got={};cloud.uidByRid={};cloud.db=null;cloud.synced=false;
+    setCloud("");
+  }
+  function pushDoc(uid,o){
+    if(!cloud.db)return;
+    var map=cloud.maps[uid]||(cloud.maps[uid]={}),prev=map[o.id];
+    map[o.id]=o.mod||0;
+    cloud.db.doc("sync/"+uid+"/items/"+o.id).set(o).catch(function(){
+      if(prev===undefined)delete map[o.id];else map[o.id]=prev;
+      setCloud("No se pudo enviar a la nube. Se intentará de nuevo.");
+    });
+  }
+  function ownedBy(uid,l){return ses.rol==="rem"?(l.rid===ses.rid&&uid===cloud.uid):cloud.uidByRid[l.rid]===uid;}
+  function pushAll(){
+    if(!cloud.db||!ses)return;
+    Object.keys(cloud.maps).forEach(function(uid){
+      var map=cloud.maps[uid];
+      db.remesas.forEach(function(l){
+        if(ownedBy(uid,l)&&(map[l.id]===undefined||(l.mod||0)>map[l.id]))pushDoc(uid,cloudView(l));
+      });
+    });
+  }
+  function applyCloud(uid,list){
+    var changed=false,nuevo=false;
+    list.forEach(function(c){
+      if(!c||typeof c.id!=="string"||typeof c.rid!=="string")return;
+      if(ses.rol==="rem"){if(c.rid!==ses.rid)return;}
+      else{if(!remById(c.rid))return;if(!cloud.uidByRid[c.rid]){cloud.uidByRid[c.rid]=uid;nuevo=true;}}
+      var cm=+c.mod||0,tomb=db.borradas[c.id];
+      if(tomb&&tomb>=cm){if(!c.del)pushDoc(uid,{id:c.id,rid:c.rid,del:true,mod:tomb});return;}
+      var l=db.remesas.filter(function(y){return y.id===c.id;})[0];
+      if(c.del){
+        if(l&&cm>=(l.mod||0)){db.remesas=db.remesas.filter(function(y){return y.id!==c.id;});changed=true;}
+        return;
+      }
+      var x=cleanRem(c);if(!x)return;
+      if(!l){db.remesas.push(x);changed=true;}
+      else if(x.mod>(l.mod||0)){Object.assign(l,x);changed=true;}
+    });
+    if(changed){normTasas();saveDb();}
+    if(ses&&(changed||nuevo))render();
+    pushAll();
+  }
+  function cloudErr(){setCloud("No se pudo sincronizar. Revisa tu conexión y que el administrador te haya dado acceso a la app.");}
+  function watchUid(uid,tok){
+    if(cloud.subs[uid])return;
+    cloud.subs[uid]=cloud.db.collection("sync/"+uid+"/items").onSnapshot(function(snap){
+      if(tok!==cloud.tok)return;
+      if(snap.metadata&&snap.metadata.fromCache&&snap.empty&&!cloud.got[uid])return;
+      cloud.got[uid]=true;cloud.synced=true;clearTimeout(cloud.timer);
+      var list=snap.docs.map(function(d){return d.data();}),map={};
+      list.forEach(function(c){if(c&&typeof c.id==="string")map[c.id]=+c.mod||0;});
+      cloud.maps[uid]=map;
+      applyCloud(uid,list);
+      setCloud("Sincronizado con la nube a las "+horaTxt()+".");
+    },cloudErr);
+  }
+  async function startCloud(){
+    stopCloud();
+    var tok=cloud.tok,dbc=null,user=null;
+    setCloud("Conectando con la nube…");
+    try{dbc=await claude.use("db");user=await claude.use("user");}catch(e){}
+    if(tok!==cloud.tok)return;
+    if(!dbc||!user){setCloud("");return;}
+    try{cloud.uid=await user.id();cloud.owner=await user.isOwner();}catch(e){setCloud("No se pudo identificar tu cuenta de Claude.");return;}
+    if(tok!==cloud.tok)return;
+    cloud.db=dbc;cloud.synced=false;
+    cloud.timer=setTimeout(function(){if(!cloud.synced)setCloud("Sin conexión por ahora. Tus cambios se guardan aquí y se enviarán al volver internet.");},10000);
+    if(ses.rol==="admin"){
+      if(!cloud.owner){cloud.db=null;clearTimeout(cloud.timer);setCloud("Para sincronizar, abre la app con la cuenta de Claude dueña de esta app.");return;}
+      cloud.subs["~root"]=dbc.collection("sync").onSnapshot(function(snap){
+        if(tok!==cloud.tok)return;
+        snap.docs.forEach(function(d){watchUid(d.id,tok);});
+        if(snap.metadata&&!snap.metadata.fromCache){cloud.synced=true;clearTimeout(cloud.timer);setCloud("Sincronizado con la nube a las "+horaTxt()+".");}
+      },cloudErr);
+    }else{
+      dbc.doc("sync/"+cloud.uid).set({t:Date.now()}).catch(cloudErr);
+      watchUid(cloud.uid,tok);
+    }
+  }
+  window.addEventListener("offline",function(){if(ses)setCloud("Sin internet: tus cambios se guardan aquí y se enviarán al volver.");});
+  window.addEventListener("online",function(){if(!ses)return;if(cloud.db){setCloud("Reconectando…");pushAll();}else startCloud();});
+
+  loadAll();normTasas();show();
+})();
+</script>
+</body>
+</html>
