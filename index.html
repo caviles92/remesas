@@ -91,11 +91,12 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 
   <button class="btn ghost small" id="btnVerTexto" type="button" hidden>Ver texto para copiar</button>
   <section id="boxOut" class="card stack" hidden aria-label="Texto para enviar">
-    <h2>Copia y envía este texto</h2>
-    <p class="hint" style="margin:0">Archivo: <span id="outName"></span>. Copia todo el texto, pégalo en un mensaje de WhatsApp y envíalo. Quien lo reciba lo pega en la app con "Pegar texto".</p>
+    <h2>Envía este texto</h2>
+    <p class="hint" style="margin:0"><span id="outName"></span>. Toca "Enviar por WhatsApp", o copia todo el texto y pégalo en un mensaje. Quien lo reciba lo copia y lo pega en la app con "Pegar texto de acceso".</p>
     <textarea id="outTxt" readonly rows="5"></textarea>
     <div class="tools">
-      <button class="btn" id="btnCopiar" type="button">Copiar texto</button>
+      <a class="btn" id="btnWa" href="#" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Enviar por WhatsApp</a>
+      <button class="btn ghost" id="btnCopiar" type="button">Copiar texto</button>
       <button class="btn ghost" id="btnShareTxt" type="button">Compartir texto</button>
       <button class="btn ghost" id="btnCerrarOut" type="button">Cerrar</button>
     </div>
@@ -122,9 +123,9 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
     </div>
     <div class="card stack">
       <h2>Soy remesero</h2>
-      <p class="hint" style="margin:0">El administrador te manda por WhatsApp un archivo de acceso. Impórtalo aquí. Si te lo envió como texto, usa "Pegar texto".</p>
-      <button class="btn ghost" data-import type="button">Importar archivo</button>
-      <button class="btn ghost" data-paste type="button">Pegar texto</button>
+      <p class="hint" style="margin:0">El administrador te manda por WhatsApp o mensaje de texto un texto de acceso. Cópialo, vuelve aquí, toca "Pegar texto de acceso" y pégalo.</p>
+      <button class="btn" data-paste type="button">Pegar texto de acceso</button>
+      <button class="btn ghost small" data-import type="button">Importar respaldo (archivo)</button>
     </div>
   </section>
 
@@ -138,8 +139,8 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
       <button class="btn" id="entrar" type="button">Entrar</button>
     </div>
     <div class="tools">
-      <button class="btn ghost small" data-import type="button">Importar archivo de acceso</button>
-      <button class="btn ghost small" data-paste type="button">Pegar texto</button>
+      <button class="btn ghost small" data-paste type="button">Pegar texto de acceso</button>
+      <button class="btn ghost small" data-import type="button">Importar respaldo (archivo)</button>
     </div>
   </section>
 
@@ -223,6 +224,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
     </section>
 
     <section class="card adm-only" id="resumen" aria-label="Resumen"></section>
+    <section class="card rem-only" id="miCred" aria-label="Mi crédito"></section>
     <div class="chips rem-only" id="totals"></div>
 
     <div class="filters" id="filters">
@@ -262,7 +264,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 (function(){
   var DBK="rem:v2:db",SK="rem:v2:ses";
   var MONEDAS_BASE=["Zelle","IBAM","PayPal EUR","PayPal USD","MXN","Western"];
-  var db={admin:null,remeseros:[],remesas:[],creditos:[],tasas:[],borradas:{},monedas:MONEDAS_BASE.slice()},cloud={db:null,uid:null,owner:false,subs:{},maps:{},got:{},uidByRid:{},tok:0,key:"",timer:null,synced:false},ses=null,filtro="todas",remF="",conf=null,dlCap=null;
+  var db={admin:null,remeseros:[],remesas:[],creditos:[],tasas:[],borradas:{},monedas:MONEDAS_BASE.slice()},cloud={db:null,uid:null,owner:false,subs:{},maps:{},got:{},uidByRid:{},cfgCur:{},cfgApplied:"",tok:0,key:"",timer:null,synced:false},ses=null,filtro="todas",remF="",conf=null,dlCap=null;
   var $=function(id){return document.getElementById(id)};
   function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
   var acc=null,impOk=false;
@@ -362,7 +364,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
       row.appendChild(el("span","hint",mias.length+(mias.length===1?" remesa":" remesas")+(cloud.uidByRid[r.id]?", conectado a la nube":"")));
       var b1=el("button","btn ghost small","Compartir acceso");b1.type="button";
       b1.addEventListener("click",function(){
-        compartir("acceso-"+slug(r.nombre)+".json",JSON.stringify({tipo:"acceso",version:1,remesero:{id:r.id,nombre:r.nombre,salt:r.salt,hash:r.hash,sk:r.sk||""},monedas:db.monedas}),"Acceso de "+r.nombre,"Acceso listo para "+r.nombre+".");
+        compartirTexto("acceso de "+r.nombre,JSON.stringify({tipo:"acceso",version:1,remesero:{id:r.id,nombre:r.nombre,salt:r.salt,hash:r.hash,sk:r.sk||""},monedas:db.monedas}),"Acceso de "+r.nombre,"Acceso listo para "+r.nombre+".");
       });
       var k="r:"+r.id;
       var b2=el("button","btn ghost small"+(conf===k?" danger":""),conf===k?"¿Eliminar con sus "+mias.length+" remesas? Toca otra vez":"Eliminar");b2.type="button";
@@ -436,6 +438,18 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
       row.appendChild(b);box.appendChild(row);
     });
   }
+  function renderMiCredito(){
+    var box=$("miCred");box.textContent="";
+    box.appendChild(el("h2",null,"Mi crédito"));
+    var s=saldo(ses.rid);
+    if(!s.uso){box.appendChild(el("p","hint","Todavía no tienes crédito asignado."));return;}
+    var disp=Math.round((s.c-s.p)*100)/100;
+    var big=el("p",disp<0?"warn":"ok",(disp<0?"Te pasaste por ":"Disponible: ")+fmt(Math.abs(disp),"CUP"));
+    big.style.fontSize="1.5rem";big.style.fontWeight="700";big.style.margin="4px 0";
+    box.appendChild(big);
+    box.appendChild(el("p","hint","Crédito total "+fmt(s.c,"CUP")+" · Remesas pagadas "+fmt(s.p,"CUP")));
+    if(s.sin)box.appendChild(el("p","warn",s.sin===1?"1 remesa pagada aún sin tipo de cambio (no se descontó).":s.sin+" remesas pagadas aún sin tipo de cambio (no se descontaron)."));
+  }
   function renderCredito(){
     var box=$("credList");box.textContent="";
     if(!db.remeseros.length){box.appendChild(el("p","hint","Agrega un remesero para darle crédito."));return;}
@@ -504,7 +518,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
     fillSelect("selRem",false,true);fillSelect("cRem",false,true);fillSelect("tRem",true,true);fillSelect("fRem",true,true);fillSelect("pdfRem",true,true);
     if(remF&&!remById(remF))remF="";
     $("fRem").value=remF;
-    if(admin){renderRemeseros();renderMonedas();renderTasas();renderCredito();}
+    if(admin){renderRemeseros();renderMonedas();renderTasas();renderCredito();}else renderMiCredito();
     var all=mine();
     renderResumen(all);
     var t=$("totals");t.textContent="";
@@ -693,8 +707,12 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
   function mostrarTexto(name,text,ok){
     $("outTxt").value=text;$("outName").textContent=name;
     $("btnShareTxt").hidden=!navigator.share;
+    $("btnWa").href="https://wa.me/?text="+encodeURIComponent(text);
     $("boxOut").hidden=false;$("btnVerTexto").hidden=true;msg(ok||"");
     try{$("boxOut").scrollIntoView({behavior:"smooth",block:"center"});}catch(e){}
+  }
+  function compartirTexto(name,text,titulo,ok){
+    mostrarTexto(name,text,ok+" Toca \"Enviar por WhatsApp\" o copia el texto y pégalo en un mensaje.");
   }
   async function compartir(name,text,titulo,ok){
     var file=null;
@@ -732,7 +750,8 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
     try{$("boxIn").scrollIntoView({behavior:"smooth",block:"center"});}catch(e){}
   });});
   $("btnImpTxt").addEventListener("click",function(){
-    var t=$("inTxt").value.trim();
+    var t=$("inTxt").value.trim().replace(/[\u201C\u201D\u201E]/g,'"');
+    var ia=t.indexOf("{"),ib=t.lastIndexOf("}");if(ia>-1&&ib>ia)t=t.slice(ia,ib+1);
     if(!t){msg("Pega primero el texto que recibiste.");return;}
     impOk=false;importar(t);
     if(impOk){$("inTxt").value="";$("boxIn").hidden=true;}
@@ -905,7 +924,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
   function stopCloud(){
     cloud.tok++;clearTimeout(cloud.timer);
     Object.keys(cloud.subs).forEach(function(k){try{cloud.subs[k]();}catch(e){}});
-    cloud.subs={};cloud.maps={};cloud.got={};cloud.uidByRid={};cloud.db=null;cloud.synced=false;
+    cloud.subs={};cloud.maps={};cloud.got={};cloud.uidByRid={};cloud.cfgCur={};cloud.cfgApplied="";cloud.db=null;cloud.synced=false;
     setCloud("");
   }
   function pushDoc(uid,o){
@@ -914,8 +933,26 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
     map[o.id]=o.mod||0;
     cloud.db.doc("sync/"+uid+"/items/"+o.id).set(o).catch(function(){
       if(prev===undefined)delete map[o.id];else map[o.id]=prev;
+      if(o.id==="cfg")delete cloud.cfgCur[uid];
       setCloud("No se pudo enviar a la nube. Se intentará de nuevo.");
     });
+  }
+  // configuración que ve cada remesero: monedas, sus tipos de cambio, su crédito y el tipo de cambio de sus remesas pagadas
+  function cfgFor(r){
+    var x={};
+    db.remesas.forEach(function(l){if(l.rid===r.id&&l.estado==="pagada"&&l.tasa>0)x[l.id]=l.tasa;});
+    return JSON.stringify({m:db.monedas,t:db.tasas.filter(function(t){return t.rid===""||t.rid===r.id;}),c:db.creditos.filter(function(c){return c.rid===r.id;}).map(function(c){return {id:c.id,rid:c.rid,moneda:c.moneda,cantidad:c.cantidad,fecha:c.fecha,mod:c.mod||0};}),x:x});
+  }
+  function applyCfg(c){
+    if(typeof c.nombre!=="string"||c.nombre===cloud.cfgApplied)return false;
+    var o;try{o=JSON.parse(c.nombre);}catch(e){return false;}
+    if(!o||typeof o!=="object")return false;
+    cloud.cfgApplied=c.nombre;
+    if(Array.isArray(o.m))setMonedas(o.m);
+    db.tasas=(Array.isArray(o.t)?o.t:[]).map(cleanTasa).filter(Boolean).filter(function(t){return t.rid===""||t.rid===ses.rid;});
+    db.creditos=(Array.isArray(o.c)?o.c:[]).filter(function(x){return x&&typeof x.id==="string"&&x.rid===ses.rid&&x.cantidad>0&&/^[A-Z]{3}$/.test(String(x.moneda))&&!isNaN(new Date(x.fecha).getTime());}).map(function(x){return {id:x.id.slice(0,40),rid:x.rid,moneda:x.moneda,cantidad:+x.cantidad,fecha:new Date(x.fecha).toISOString(),mod:+x.mod||0};});
+    if(o.x&&typeof o.x==="object")db.remesas.forEach(function(l){if(l.rid===ses.rid&&l.estado==="pagada"&&+o.x[l.id]>0)l.tasa=+o.x[l.id];});
+    return true;
   }
   function ownedBy(uid,l){return ses.rol==="rem"?(l.rid===ses.rid&&uid===cloud.uid):cloud.uidByRid[l.rid]===uid;}
   function pushAll(){
@@ -923,6 +960,10 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
     watchAll();
     Object.keys(cloud.maps).forEach(function(uid){
       var map=cloud.maps[uid];
+      if(ses.rol==="admin"){
+        var rr=db.remeseros.filter(function(r){return r.sk===uid;})[0];
+        if(rr){var js=cfgFor(rr);if(cloud.cfgCur[uid]!==js){cloud.cfgCur[uid]=js;pushDoc(uid,{id:"cfg",rid:rr.id,nombre:js,mod:Date.now()});}}
+      }
       db.remesas.forEach(function(l){
         if(ownedBy(uid,l)&&(map[l.id]===undefined||(l.mod||0)>map[l.id]))pushDoc(uid,cloudView(l));
       });
@@ -932,6 +973,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
     var changed=false,nuevo=false;
     list.forEach(function(c){
       if(!c||typeof c.id!=="string"||typeof c.rid!=="string")return;
+      if(c.id==="cfg"){if(ses.rol==="rem"&&c.rid===ses.rid&&applyCfg(c))changed=true;return;}
       if(ses.rol==="rem"){if(c.rid!==ses.rid)return;}
       else{if(!remById(c.rid))return;if(!cloud.uidByRid[c.rid]){cloud.uidByRid[c.rid]=uid;nuevo=true;}}
       var cm=+c.mod||0,tomb=db.borradas[c.id];
@@ -959,6 +1001,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
       var list=snap.docs.map(function(d){return d.data();}),map={};
       list.forEach(function(c){if(c&&typeof c.id==="string")map[c.id]=+c.mod||0;});
       cloud.maps[uid]=map;
+      list.forEach(function(c){if(c&&c.id==="cfg"&&typeof c.nombre==="string")cloud.cfgCur[uid]=c.nombre;});
       applyCloud(uid,list);
       setCloud("Sincronizado con la nube a las "+horaTxt()+".");
     },cloudErr);
