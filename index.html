@@ -362,7 +362,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
       row.appendChild(el("span","hint",mias.length+(mias.length===1?" remesa":" remesas")+(cloud.uidByRid[r.id]?", conectado a la nube":"")));
       var b1=el("button","btn ghost small","Compartir acceso");b1.type="button";
       b1.addEventListener("click",function(){
-        compartir("acceso-"+slug(r.nombre)+".json",JSON.stringify({tipo:"acceso",version:1,remesero:{id:r.id,nombre:r.nombre,salt:r.salt,hash:r.hash},monedas:db.monedas}),"Acceso de "+r.nombre,"Acceso listo para "+r.nombre+".");
+        compartir("acceso-"+slug(r.nombre)+".json",JSON.stringify({tipo:"acceso",version:1,remesero:{id:r.id,nombre:r.nombre,salt:r.salt,hash:r.hash,sk:r.sk||""},monedas:db.monedas}),"Acceso de "+r.nombre,"Acceso listo para "+r.nombre+".");
       });
       var k="r:"+r.id;
       var b2=el("button","btn ghost small"+(conf===k?" danger":""),conf===k?"¿Eliminar con sus "+mias.length+" remesas? Toca otra vez":"Eliminar");b2.type="button";
@@ -576,7 +576,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
     if(!pinOk(p)){e.textContent="El PIN debe tener de 4 a 8 números.";return;}
     e.textContent="";
     var salt=rnd(8);
-    db.remeseros.push({id:rnd(6),nombre:n,salt:salt,hash:await hash(p,salt)});
+    db.remeseros.push({id:rnd(6),nombre:n,salt:salt,hash:await hash(p,salt),sk:rnd(12)});
     saveDb();$("rNombre").value="";$("rPin").value="";
     msg("Remesero agregado. Descarga su archivo de acceso para que lo use en su celular.");render();
   });
@@ -746,7 +746,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
     return o;
   }
   function cleanCred(r){
-    return r&&typeof r.id==="string"&&typeof r.nombre==="string"&&typeof r.salt==="string"&&typeof r.hash==="string"?{id:r.id.slice(0,40),nombre:r.nombre.slice(0,80),salt:r.salt,hash:r.hash}:null;
+    return r&&typeof r.id==="string"&&typeof r.nombre==="string"&&typeof r.salt==="string"&&typeof r.hash==="string"?{id:r.id.slice(0,40),nombre:r.nombre.slice(0,80),salt:r.salt,hash:r.hash,sk:(typeof r.sk==="string"&&/^[A-Za-z0-9]{20,64}$/.test(r.sk))?r.sk:""}:null;
   }
   function mergeRem(arr){
     var add=0,upd=0,skip=0;
@@ -794,7 +794,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
       if(!db.admin)setMonedas(d.monedas);
       if(ses&&!admin){msg("Cierra sesión para importar un acceso.");return;}
       var i=db.remeseros.map(function(r){return r.id;}).indexOf(c.id);
-      if(i>-1)db.remeseros[i]=c;else db.remeseros.push(c);
+      if(i>-1){if(!c.sk)c.sk=db.remeseros[i].sk||"";db.remeseros[i]=c;}else db.remeseros.push(c);
       saveDb();impOk=true;msg("Acceso importado. Ya puedes iniciar sesión como "+c.nombre+".");show();return;
     }
     if(d.tipo==="remesas"&&Array.isArray(d.remesas)){
@@ -807,7 +807,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
       d.remeseros.map(cleanCred).forEach(function(c){
         if(!c)return;
         var i=db.remeseros.map(function(r){return r.id;}).indexOf(c.id);
-        if(i>-1)db.remeseros[i]=c;else db.remeseros.push(c);
+        if(i>-1){if(!c.sk)c.sk=db.remeseros[i].sk||"";db.remeseros[i]=c;}else db.remeseros.push(c);
       });
       if(!db.admin&&d.admin&&typeof d.admin.salt==="string"&&typeof d.admin.hash==="string")db.admin={salt:d.admin.salt,hash:d.admin.hash};
       mergeBorradas(d.borradas);mergeMonedas(d.monedas);var r2=mergeRem(d.remesas);mergeCred(d.creditos);mergeTasas(d.tasas);normTasas();saveDb();
@@ -879,7 +879,26 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
     saveFile("remesas-"+ym+(only?"-"+slug(remName(only)):"")+".pdf",out,"PDF listo.");
   });
 
-  // ---------- sincronización en la nube (con internet y cuenta de Claude)
+  // ---------- sincronización en la nube (Firebase Firestore, con internet)
+  var FB_VER="13.5.1",FB_CFG={apiKey:"AIzaSyAvbji3CQUMO7UjPsDe1NPxWdsv9vxMh0E",authDomain:"remesas-4efd3.firebaseapp.com",projectId:"remesas-4efd3",storageBucket:"remesas-4efd3.firebasestorage.app",messagingSenderId:"987449570155",appId:"1:987449570155:web:7559f37ad9544bf351122e"};
+  var fbP=null;
+  function fbLoad(){
+    if(fbP)return fbP;
+    var base="https://www.gstatic.com/firebasejs/"+FB_VER+"/";
+    fbP=Promise.all([import(base+"firebase-app.js"),import(base+"firebase-firestore.js")]).then(function(m){
+      var app=m[0].initializeApp(FB_CFG),fs=m[1],d;
+      try{d=fs.initializeFirestore(app,{localCache:fs.persistentLocalCache()});}catch(e){d=fs.getFirestore(app);}
+      return {
+        collection:function(path){return {onSnapshot:function(cb,err){
+          return fs.onSnapshot(fs.collection(d,path),{includeMetadataChanges:true},function(sn){
+            cb({docs:sn.docs.map(function(x){return {id:x.id,data:function(){return x.data();}};}),empty:sn.empty,metadata:sn.metadata});
+          },err);
+        }};},
+        doc:function(path){return {set:function(o){return fs.setDoc(fs.doc(d,path),JSON.parse(JSON.stringify(o)));}};}
+      };
+    }).catch(function(e){fbP=null;throw e;});
+    return fbP;
+  }
   function setCloud(t){var e=$("cloud");if(e)e.textContent=t||"";}
   function horaTxt(){return new Date().toLocaleTimeString("es",{hour:"2-digit",minute:"2-digit"});}
   function cloudView(l){return {id:l.id,rid:l.rid,nombre:l.nombre,cantidad:l.cantidad,moneda:l.moneda,estado:l.estado,fecha:l.fecha,mod:l.mod||0};}
@@ -901,6 +920,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
   function ownedBy(uid,l){return ses.rol==="rem"?(l.rid===ses.rid&&uid===cloud.uid):cloud.uidByRid[l.rid]===uid;}
   function pushAll(){
     if(!cloud.db||!ses)return;
+    watchAll();
     Object.keys(cloud.maps).forEach(function(uid){
       var map=cloud.maps[uid];
       db.remesas.forEach(function(l){
@@ -929,7 +949,7 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
     if(ses&&(changed||nuevo))render();
     pushAll();
   }
-  function cloudErr(){setCloud("No se pudo sincronizar. Revisa tu conexión y que el administrador te haya dado acceso a la app.");}
+  function cloudErr(){setCloud("No se pudo sincronizar. Revisa tu conexión a internet.");}
   function watchUid(uid,tok){
     if(cloud.subs[uid])return;
     cloud.subs[uid]=cloud.db.collection("sync/"+uid+"/items").onSnapshot(function(snap){
@@ -943,28 +963,28 @@ textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
       setCloud("Sincronizado con la nube a las "+horaTxt()+".");
     },cloudErr);
   }
+  function watchAll(){
+    if(!cloud.db||!ses||ses.rol!=="admin")return;
+    var falta=false;
+    db.remeseros.forEach(function(r){if(!r.sk){r.sk=rnd(12);falta=true;}});
+    if(falta)try{localStorage.setItem(DBK,JSON.stringify(db));}catch(e){}
+    db.remeseros.forEach(function(r){cloud.uidByRid[r.id]=r.sk;watchUid(r.sk,cloud.tok);});
+  }
   async function startCloud(){
     stopCloud();
-    var tok=cloud.tok,dbc=null,user=null;
+    var tok=cloud.tok,dbc=null;
+    if(ses.rol==="rem"){
+      var rr=remById(ses.rid);
+      if(!rr||!rr.sk){setCloud("Para sincronizar, pide a tu administrador que te vuelva a compartir tu acceso e impórtalo.");return;}
+      cloud.uid=rr.sk;
+    }
     setCloud("Conectando con la nube…");
-    try{dbc=await claude.use("db");user=await claude.use("user");}catch(e){}
+    try{dbc=await fbLoad();}catch(e){}
     if(tok!==cloud.tok)return;
-    if(!dbc||!user){setCloud("");return;}
-    try{cloud.uid=await user.id();cloud.owner=await user.isOwner();}catch(e){setCloud("No se pudo identificar tu cuenta de Claude.");return;}
-    if(tok!==cloud.tok)return;
+    if(!dbc){setCloud("Sin conexión por ahora. Tus cambios se guardan aquí y se enviarán al volver internet.");return;}
     cloud.db=dbc;cloud.synced=false;
     cloud.timer=setTimeout(function(){if(!cloud.synced)setCloud("Sin conexión por ahora. Tus cambios se guardan aquí y se enviarán al volver internet.");},10000);
-    if(ses.rol==="admin"){
-      if(!cloud.owner){cloud.db=null;clearTimeout(cloud.timer);setCloud("Para sincronizar, abre la app con la cuenta de Claude dueña de esta app.");return;}
-      cloud.subs["~root"]=dbc.collection("sync").onSnapshot(function(snap){
-        if(tok!==cloud.tok)return;
-        snap.docs.forEach(function(d){watchUid(d.id,tok);});
-        if(snap.metadata&&!snap.metadata.fromCache){cloud.synced=true;clearTimeout(cloud.timer);setCloud("Sincronizado con la nube a las "+horaTxt()+".");}
-      },cloudErr);
-    }else{
-      dbc.doc("sync/"+cloud.uid).set({t:Date.now()}).catch(cloudErr);
-      watchUid(cloud.uid,tok);
-    }
+    if(ses.rol==="admin")watchAll();else watchUid(cloud.uid,tok);
   }
   window.addEventListener("offline",function(){if(ses)setCloud("Sin internet: tus cambios se guardan aquí y se enviarán al volver.");});
   window.addEventListener("online",function(){if(!ses)return;if(cloud.db){setCloud("Reconectando…");pushAll();}else startCloud();});
